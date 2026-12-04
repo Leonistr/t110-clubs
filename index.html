@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Кружки · группа Т-110</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --line:#dfe2e8; --txt:#1c1f24; --mut:#666d78;
+  --acc:#2f6fed; --acc-soft:#e8f0fe; --err:#c0392b; --r:14px;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121417;--card:#1b1e23;--line:#2e333b;--txt:#e9ecf1;--mut:#9aa2ad;--acc:#5b8ff9;--acc-soft:#1f2c47;--err:#ff8a80}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--txt);background:var(--bg)}
+main{max-width:560px;margin:0 auto;padding:20px 16px 32px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 18px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 18px}
+label.field{display:block;font-weight:600;margin:0 0 6px}
+input[type=text]{width:100%;font:inherit;color:var(--txt);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;outline:none}
+input[type=text]:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.q{font-weight:600;margin:20px 0 8px}
+.opts{display:grid;gap:8px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:var(--txt);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px 14px;cursor:pointer}
+.opt .box{width:20px;height:20px;border:2px solid var(--mut);border-radius:6px;flex:none;display:grid;place-items:center;font-size:13px;color:#fff}
+.opt.sel{border-color:var(--acc);background:var(--acc-soft)}
+.opt.sel .box{background:var(--acc);border-color:var(--acc)}
+.other{margin-top:8px}
+.err{color:var(--err);font-size:14px;margin:8px 0 0}
+button.send{width:100%;margin-top:18px;font:inherit;font-weight:600;border:0;border-radius:10px;padding:14px;background:var(--acc);color:#fff;cursor:pointer}
+button.send:disabled{opacity:.5;cursor:not-allowed}
+.done{text-align:center;padding:36px 12px}
+.done h1{margin-bottom:8px}
+</style>
+</head>
+<body>
+<main>
+  <section class="card" id="form-card">
+    <h1>Внеурочные кружки</h1>
+    <p class="sub">Группа Т-110</p>
+
+    <label class="field" for="fio">ФИО</label>
+    <input id="fio" type="text" autocomplete="name" placeholder="Фамилия Имя Отчество">
+    <p class="err" id="fio-err" hidden>Напиши ФИО.</p>
+
+    <p class="q">Какие кружки ты посещаешь?</p>
+    <p class="sub" style="margin-top:-4px">Можно выбрать несколько.</p>
+    <div class="opts" id="opts">
+      <button class="opt" type="button" data-id="boxing"><span class="box"></span>Бокс</button>
+      <button class="opt" type="button" data-id="volleyball"><span class="box"></span>Волейбол</button>
+      <button class="opt" type="button" data-id="basketball"><span class="box"></span>Баскетбол</button>
+      <button class="opt" type="button" data-id="chess"><span class="box"></span>Шахматы</button>
+      <button class="opt" type="button" data-id="other"><span class="box"></span>Прочее</button>
+    </div>
+    <div class="other" id="other-wrap" hidden>
+      <input id="other" type="text" placeholder="Напиши, какой кружок">
+    </div>
+    <p class="err" id="club-err" hidden>Выбери хотя бы один вариант.</p>
+    <p class="err" id="other-err" hidden>Напиши название кружка в «Прочее».</p>
+    <p class="err" id="send-err" hidden>Не получилось отправить. Проверь интернет и нажми ещё раз.</p>
+
+    <button class="send" id="send" type="button">Отправить</button>
+  </section>
+
+  <section class="card done" id="done" hidden>
+    <h1>Спасибо!</h1>
+    <p class="sub" style="margin:0">Ответ записан.</p>
+  </section>
+</main>
+<script>
+const ENDPOINT = "https://script.google.com/macros/s/AKfycbzSHs9BYx_aG81M57eiGInBsQwDtiVDg9d7OxvJi0izE1T-8ZHnLmGAXddKkp-cBxbW/exec";
+const GROUP = "Т-110";
+const LABELS = { boxing: "Бокс", volleyball: "Волейбол", basketball: "Баскетбол", chess: "Шахматы", other: "Прочее" };
+const picked = new Set();
+
+document.querySelectorAll(".opt").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const id = btn.dataset.id;
+    if (picked.has(id)) picked.delete(id); else picked.add(id);
+    btn.classList.toggle("sel", picked.has(id));
+    btn.querySelector(".box").textContent = picked.has(id) ? "✓" : "";
+    document.getElementById("other-wrap").hidden = !picked.has("other");
+    document.getElementById("club-err").hidden = true;
+    document.getElementById("other-err").hidden = true;
+  });
+});
+
+function show(id, on){ document.getElementById(id).hidden = !on; }
+
+document.getElementById("send").addEventListener("click", async () => {
+  const fio = document.getElementById("fio").value.trim().replace(/\s+/g, " ");
+  const other = document.getElementById("other").value.trim();
+  show("fio-err", !fio);
+  show("club-err", picked.size === 0);
+  show("other-err", picked.has("other") && !other);
+  show("send-err", false);
+  if (!fio || picked.size === 0 || (picked.has("other") && !other)) return;
+
+  const clubs = ["boxing","volleyball","basketball","chess","other"].filter(id => picked.has(id));
+  const payload = {
+    fio,
+    group: GROUP,
+    boxing: picked.has("boxing") ? "да" : "",
+    volleyball: picked.has("volleyball") ? "да" : "",
+    basketball: picked.has("basketball") ? "да" : "",
+    chess: picked.has("chess") ? "да" : "",
+    other: picked.has("other") ? "да" : "",
+    otherText: picked.has("other") ? other : "",
+    clubs: clubs.map(id => id === "other" ? other : LABELS[id]).join(", ")
+  };
+
+  const btn = document.getElementById("send");
+  btn.disabled = true;
+  try {
+    if (!ENDPOINT) throw new Error("no endpoint");
+    await fetch(ENDPOINT, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    document.getElementById("form-card").hidden = true;
+    document.getElementById("done").hidden = false;
+  } catch (e) {
+    show("send-err", true);
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
